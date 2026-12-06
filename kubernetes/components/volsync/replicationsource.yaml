@@ -10,6 +10,10 @@ spec:
     schedule: ${VOLSYNC_SCHEDULE:=0 0 * * *}
   restic:
     repository: ${APP}-volsync-restic
+    # One-shot: bump this value to run `restic unlock` before the next backup,
+    # e.g. when a mover pod died and left a stale repo lock behind. VolSync only
+    # unlocks when the value differs from status.restic.lastUnlocked.
+    unlock: ${VOLSYNC_UNLOCK:=}
     copyMethod: Direct
     accessModes:
       - ReadWriteOnce

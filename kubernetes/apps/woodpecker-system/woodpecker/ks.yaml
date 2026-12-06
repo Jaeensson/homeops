@@ -20,4 +20,7 @@ spec:
       APP: woodpecker-server
       VOLSYNC_SCHEDULE: "27 3 * * *"
       VOLSYNC_CAPACITY: 2Gi
+      # Stale restic repo lock left by volsync-src-woodpecker-server-nhrwk.
+      # Bump this value if the repository gets locked again.
+      VOLSYNC_UNLOCK: "2026-12-06-stale-lock"
 
