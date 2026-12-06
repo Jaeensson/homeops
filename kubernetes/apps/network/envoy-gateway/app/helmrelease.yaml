@@ -9,4 +9,11 @@ spec:
   chartRef:
     kind: OCIRepository
     name: envoy-gateway
-  values: {}
+  values:
+    # Gateway API CRDs are owned by the k3s-packaged gateway-api-crd addon, which
+    # also ships the safe-upgrades ValidatingAdmissionPolicy. Letting the chart
+    # install its own (experimental channel) CRDs fails with
+    # "Installing experimental CRDs on top of standard channel CRDs is prohibited"
+    # and stalls every envoy-gateway Kustomization. See k3s-io/k3s#15028.
+    crds:
+      enabled: false
