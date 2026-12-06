@@ -2,6 +2,22 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: woodpecker-system
+patches:
+  # One-shot: run `restic unlock` before the next backup to clear the stale lock
+  # left by volsync-src-woodpecker-server-nhrwk (backups wedged since 2026-10-31).
+  # VolSync only unlocks while this value differs from status.restic.lastUnlocked,
+  # so bump it if the repository gets locked again.
+  - target:
+      group: volsync.backube
+      kind: ReplicationSource
+    patch: |-
+      apiVersion: volsync.backube/v1alpha1
+      kind: ReplicationSource
+      metadata:
+        name: woodpecker-server
+      spec:
+        restic:
+          unlock: "2026-12-06-stale-lock"
 resources:
   - ocirepository.yaml
   - helmrelease.yaml
