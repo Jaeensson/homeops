@@ -6,6 +6,9 @@ metadata:
   name: ${APP}
 spec:
   sourcePVC: ${APP}
+  # Pause switch for when the backup target is unusable (failed/re-initialising
+  # repos keep spawning mover pods every few minutes and writing garbage).
+  paused: ${VOLSYNC_PAUSED:=false}
   trigger:
     schedule: ${VOLSYNC_SCHEDULE:=0 0 * * *}
   restic:

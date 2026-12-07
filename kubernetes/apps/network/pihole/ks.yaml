@@ -18,6 +18,10 @@ spec:
   postBuild:
     substitute:
       APP: pihole
+      # Paused: restic repo cannot be opened ("ciphertext verification failed",
+      # stale lock) while the Garage backend at 192.168.1.113:9000 is broken.
+      # Remove this line once the repo has been re-initialised.
+      VOLSYNC_PAUSED: "true"
       VOLSYNC_SCHEDULE: "50 2 * * *"
       VOLSYNC_CAPACITY: 2Gi
 
