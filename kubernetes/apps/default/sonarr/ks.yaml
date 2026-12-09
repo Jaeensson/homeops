@@ -21,6 +21,10 @@ spec:
   postBuild:
     substitute:
       APP: sonarr
+      # Paused: every Garage-backed restic repo is damaged or unverifiable
+      # (missing packs, unreadable index objects) on 192.168.1.113:9000.
+      # Remove this line once the backup target is repaired or replaced.
+      VOLSYNC_PAUSED: "true"
       VOLSYNC_SCHEDULE: "08 0 * * *"
       VOLSYNC_CAPACITY: 5Gi
       VOLSYNC_RUNASUSER: "1000"
