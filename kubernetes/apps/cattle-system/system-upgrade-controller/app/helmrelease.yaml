@@ -6,10 +6,6 @@ metadata:
   name: system-upgrade-controller
 spec:
   interval: 1h
-  chart:
-    spec:
-      chart: system-upgrade-controller
-      version: 110.0.0
-      sourceRef:
-        kind: HelmRepository
-        name: rancher-charts
+  chartRef:
+    kind: OCIRepository
+    name: system-upgrade-controller
