@@ -28,7 +28,8 @@ spec:
               # List format to support valueFrom for secrets
               - name: REDIS_HOSTNAME
                 value: immich-valkey
-              - name: IMMICH_MACHINE_LEARNING_URL
+              # IMMICH_MACHINE_LEARNING_URL is deprecated in v4; this overrides the ML URL in the admin UI
+              - name: IMMICH_CONFIG_MACHINE_LEARNING_URLS
                 value: http://immich-machine-learning:3003
               - name: DB_HOSTNAME
                 value: immich-database
