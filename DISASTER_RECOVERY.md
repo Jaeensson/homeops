@@ -420,8 +420,10 @@ of its PVC. The backup schedule and retention are defined in
 The repositories live on a [restic rest-server](https://github.com/restic/rest-server)
 container on the Synology NAS (DS220j, `ssh nas`, 192.168.1.113). It
 replaced the RustFS S3 server on port 9000, which silently dropped and
-corrupted objects (December 2026); RustFS is no longer used by
-anything (Terraform state moved to Cloudflare R2). rest-server stores each repository as plain files under
+corrupted objects (December 2026). RustFS was removed from the NAS on
+2026-12-21, together with its data (the old VolSync repositories, older
+dbackup dumps and the pre-R2 Terraform state), so no backup history from
+before that date exists. rest-server stores each repository as plain files under
 `/volume1/docker/rest-server/data/volsync/<app>`. The volume is ext4, so
 there are no NAS snapshots: back that directory up separately (e.g. Hyper
 Backup to a USB disk or the cloud).
