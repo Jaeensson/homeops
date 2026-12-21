@@ -471,6 +471,26 @@ a failing mover Job retries 8 times and is then recreated straight away,
 regardless of the schedule, so a broken target otherwise gets hit every
 15–20 minutes by every app.
 
+#### Databases
+
+By default the mover backs up the live volume (`copyMethod: Direct`). The
+database volumes (immich-database, vaultwarden-database,
+home-assistant-database) set `VOLSYNC_COPYMETHOD: Snapshot` instead: VolSync
+takes a Longhorn snapshot, clones it, and restic reads the clone. That makes
+each backup a point-in-time, crash-consistent copy that the database can
+recover from, instead of files that changed while being read.
+
+This needs the `longhorn` VolumeSnapshotClass to use `parameters.type: snap`
+(an in-cluster Longhorn snapshot). The default type, `backup`, uploads to a
+Longhorn backup target, which this cluster does not have, so those snapshots
+never become ready. The restore path relies on the same class.
+
+The mover sets `fsGroup` with `fsGroupChangePolicy: OnRootMismatch`. kubelet
+then skips the volume only if its root is group-owned by the mover's fsGroup
+with group `rwx` and setgid (e.g. `2770`). Otherwise it chmods the whole volume.
+immich-database's root must therefore be `2770` (PGDATA `19/` stays `700`),
+or the walk leaves PGDATA at `2770` and Postgres refuses to start.
+
 #### Alerts
 
 The VolSync chart's ServiceMonitor is scraped by Prometheus, and
