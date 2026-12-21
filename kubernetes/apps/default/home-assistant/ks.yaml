@@ -18,9 +18,10 @@ spec:
   postBuild:
     substitute:
       APP: home-assistant-database
-      # Paused: restic repo cannot be opened ("ciphertext verification failed",
-      # stale lock) while the Garage backend at 192.168.1.113:9000 is broken.
-      # Remove this line once the repo has been re-initialised.
+      # Back up a point-in-time snapshot, not the live database files.
+      VOLSYNC_COPYMETHOD: Snapshot
+      # Paused until the Longhorn VolumeSnapshotClass uses type: snap (snapshots
+      # of type backup never become ready here).
       VOLSYNC_PAUSED: "true"
       VOLSYNC_SCHEDULE: "15 2 * * *"
       VOLSYNC_CAPACITY: 10Gi

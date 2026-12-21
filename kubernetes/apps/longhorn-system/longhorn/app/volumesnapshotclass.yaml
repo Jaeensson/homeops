@@ -5,3 +5,8 @@ metadata:
   name: longhorn
 driver: driver.longhorn.io
 deletionPolicy: Delete
+parameters:
+  # In-cluster Longhorn snapshot. The default (backup) uploads to a Longhorn
+  # backup target, which this cluster does not have, so every VolumeSnapshot
+  # failed with "backup target default is not available".
+  type: snap

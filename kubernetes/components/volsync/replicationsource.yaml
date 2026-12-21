@@ -13,7 +13,10 @@ spec:
     schedule: ${VOLSYNC_SCHEDULE:=0 0 * * *}
   restic:
     repository: ${APP}-volsync-restic
-    copyMethod: Direct
+    # Direct backs up the live volume. Databases set VOLSYNC_COPYMETHOD=Snapshot
+    # so restic reads a point-in-time Longhorn clone instead of files that
+    # change while they are being copied.
+    copyMethod: ${VOLSYNC_COPYMETHOD:=Direct}
     accessModes:
       - ReadWriteOnce
     capacity: ${VOLSYNC_CAPACITY:=5Gi}
