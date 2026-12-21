@@ -1,0 +1,40 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/monitoring.coreos.com/prometheusrule_v1.json
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: volsync
+spec:
+  groups:
+    - name: volsync
+      rules:
+        - alert: VolSyncControllerDown
+          expr: absent(up{namespace="volsync-system"} == 1)
+          for: 15m
+          labels:
+            severity: critical
+          annotations:
+            summary: VolSync controller metrics have been unavailable for 15 minutes.
+        - alert: VolSyncVolumeOutOfSync
+          expr: volsync_volume_out_of_sync{role="source"} == 1
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $labels.obj_namespace }}/{{ $labels.obj_name }} has not completed its scheduled backup."
+        - alert: VolSyncMoverFailing
+          # Failed mover pods: the Job retries up to 8 times and is then recreated,
+          # so a broken repo or backend shows up here long before the next schedule.
+          expr: sum by (namespace, job_name) (kube_job_status_failed{job_name=~"volsync-(src|dst)-.+"}) > 0
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $labels.namespace }}/{{ $labels.job_name }} has failed mover pods."
+        - alert: VolSyncMoverStuck
+          expr: sum by (namespace, job_name) (kube_job_status_active{job_name=~"volsync-(src|dst)-.+"}) > 0
+          for: 3h
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $labels.namespace }}/{{ $labels.job_name }} has been running for more than 3 hours."
