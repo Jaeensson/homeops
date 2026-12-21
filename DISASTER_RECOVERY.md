@@ -47,16 +47,16 @@ cluster):
     `INFISICAL_UNIVERSAL_AUTH_CLIENT_SECRET` — External Secrets uses these
     to pull secrets from Infisical
   - `INFISICAL_PROJECT_ID`, `INFISICAL_API_URL`
-  - `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` — used by Terraform's S3
-    backend
+  - `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` — the Cloudflare R2 token
+    for Terraform's S3 backend, loaded from Infisical `/_project` by `.envrc`
 - A Proxmox API token with sufficient privileges to create VMs (the same one
   stored in `terraform/terraform.tfvars`)
 - SSH key that matches the public key in the Terraform cloud-init user-data
   (the agent-forwarded key or the one pointed at by `~/.ssh/id_ed25519`)
 
-> **Note**: The restic rest-server (192.168.1.113:8000), the RustFS S3
-> server holding Terraform state (192.168.1.113:9000) and the NFS NAS (nas.local)
-> are external infrastructure. If those are also lost you need to restore
+> **Note**: The restic rest-server (192.168.1.113:8000), the NFS NAS
+> (nas.local) and the Cloudflare R2 bucket holding Terraform state are
+> external infrastructure. If those are also lost you need to restore
 > them from their own backups before proceeding (see
 > [Backup target](#backup-target-restic-rest-server)).
 
@@ -190,7 +190,7 @@ storage (rest-server, S3, NFS NAS) are intact:
 
 Since the Restic repositories on the rest-server still have all snapshots,
 PVC data will be restored from the existing backups. The Terraform state is
-stored in an S3 bucket on the NAS, so it survives the VM loss.
+stored in Cloudflare R2, so it survives the VM loss (and the NAS).
 
 ---
 
@@ -271,10 +271,17 @@ What happens:
 4. After the VM boots, a null_resource waits for k3s to become active, then
    fetches `kubeconfig.yaml` via SSH and writes it to the project root.
 
-**State**: Stored in the `terraform` bucket on S3 (nas.local:9000).
-The backend configuration is hard-coded in `providers.tf`. If S3 is
-down, Terraform cannot plan or apply. Consider exporting a local state copy
-periodically as a safety net.
+**State**: Stored in the Cloudflare R2 bucket `homeops-terraform` (EU
+jurisdiction), key `terraform-provision.tfstate`, so every machine shares one
+state. The state cannot live in the cluster: this configuration creates the
+cluster's VM. `use_lockfile = true` makes Terraform hold a
+`terraform-provision.tfstate.tflock` object while it writes, so two machines
+can't apply at once; if a crashed run leaves the lock behind, clear it with
+`terraform -chdir=terraform force-unlock <ID>`. The backend configuration is
+hard-coded in `providers.tf`; credentials are the R2 token in
+`AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY`. If R2 is unreachable, Terraform
+cannot plan or apply. `terraform state pull > backup.tfstate` makes a local
+copy (it contains secrets: keep it out of Git).
 
 ### Helmfile (CRD + Flux bootstrap) Layer
 
@@ -413,8 +420,8 @@ of its PVC. The backup schedule and retention are defined in
 The repositories live on a [restic rest-server](https://github.com/restic/rest-server)
 container on the Synology NAS (DS220j, `ssh nas`, 192.168.1.113). It
 replaced the RustFS S3 server on port 9000, which silently dropped and
-corrupted objects (December 2026); RustFS still runs because it holds the
-Terraform state. rest-server stores each repository as plain files under
+corrupted objects (December 2026); RustFS is no longer used by
+anything (Terraform state moved to Cloudflare R2). rest-server stores each repository as plain files under
 `/volume1/docker/rest-server/data/volsync/<app>`. The volume is ext4, so
 there are no NAS snapshots: back that directory up separately (e.g. Hyper
 Backup to a USB disk or the cloud).
@@ -547,8 +554,8 @@ to trigger a restore from a specific dump file.
   These are `PersistentVolume` resources backed by NFS shares on the
   Synology NAS. They have their own backup strategy outside of this repo.
 - **The backup target itself** — the rest-server data (all Restic
-  repositories) and the S3 server (Terraform state). Ensure the NAS volumes
-  holding them are backed up independently.
+  repositories). Ensure the NAS volume holding it is backed up
+  independently. Terraform state is in Cloudflare R2, off the NAS.
 - **Flux / Kubernetes state** — etcd snapshots could be added, but the
   current strategy is to treat the cluster as ephemeral and rely on the
   Git repository as the source of truth for all Kubernetes resources.
@@ -648,7 +655,7 @@ from Infisical.
 | Proxmox API token | `terraform/terraform.tfvars` (gitignored) | Terraform |
 | Infisical credentials | `.envrc.local` → bootstrap Secret `infisical-credentials` → ExternalSecrets | All apps |
 | Flux GitHub app key | `.envrc.local` → bootstrap Secret `flux-system` | Flux authentication |
-| S3 access keys | `.envrc.local` | Terraform backend |
+| R2 access keys (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`) | Infisical `/_project`, loaded by `.envrc` | Terraform backend (Cloudflare R2) |
 | rest-server URL and credentials | Infisical `/volsync/RESTIC_REST_*` | VolSync Restic repos |
 | Restic repo password | Infisical `/volsync/RESTIC_PASSWORD` | VolSync |
 | Application secrets (DB passwords, API keys, etc.) | Infisical project `homelab` → ExternalSecrets | Individual apps |
