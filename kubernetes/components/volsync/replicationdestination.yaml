@@ -9,7 +9,9 @@ spec:
     manual: restore-once
   restic:
     repository: ${APP}-volsync-restic
-    destinationPVC: ${APP}
+    # No destinationPVC: the restore lands in a temporary PVC that is snapshotted
+    # (copyMethod Snapshot), and the ${APP} PVC is populated from that snapshot
+    # through its dataSourceRef.
     cleanupCachePVC: true
     cleanupTempPVC: true
     copyMethod: Snapshot
