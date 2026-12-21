@@ -3,9 +3,21 @@ apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: ${APP}
+  annotations:
+    # dataSourceRef is immutable, so Flux must never try to add it to a PVC that
+    # already exists: create the PVC once (on a fresh cluster, from the restored
+    # backup) and leave it alone afterwards. Resize existing PVCs by hand.
+    kustomize.toolkit.fluxcd.io/ssa: IfNotPresent
 spec:
   accessModes:
     - ${VOLSYNC_ACCESSMODES:=ReadWriteOnce}
+  # VolSync volume populator: the PVC is only bound once ${APP}-dst has restored
+  # the latest restic snapshot into a VolumeSnapshot, so the app can never start
+  # on an empty volume. With no backup in the repo yet, it binds empty.
+  dataSourceRef:
+    kind: ReplicationDestination
+    apiGroup: volsync.backube
+    name: ${APP}-dst
   resources:
     requests:
       storage: ${VOLSYNC_CAPACITY:=5Gi}
