@@ -16,7 +16,7 @@ to validate that your backups are actually restorable.
   - [Terraform Layer](#terraform-layer)
   - [Helmfile (CRD + Flux bootstrap) Layer](#helmfile-crd--flux-bootstrap-layer)
   - [Flux GitOps Layer](#flux-gitops-layer)
-- [Backups & VolSync](#backups--volsync)
+- [Backups](#backups)
 - [Backup Validation & Restore Testing](#backup-validation--restore-testing)
   - [Manual Restore Test Procedure](#manual-restore-test-procedure)
   - [Automated Validation](#automated-validation)
@@ -29,8 +29,8 @@ to validate that your backups are actually restorable.
 ### Full Cluster Loss (from scratch)
 
 A complete loss means the Proxmox VM is gone, the k3s control-plane data is
-gone, and all PVC contents need to be restored from the Restic repository on
-the S3 server. This is the most invasive recovery path.
+gone, and all PVC contents need to be restored from the Restic repositories
+on the NAS's restic rest-server. This is the most invasive recovery path.
 
 #### Prerequisites
 
@@ -54,9 +54,11 @@ cluster):
 - SSH key that matches the public key in the Terraform cloud-init user-data
   (the agent-forwarded key or the one pointed at by `~/.ssh/id_ed25519`)
 
-> **Note**: The S3 server (nas.local:9000) and the NFS NAS
-> (nas.local) are external infrastructure. If those are also lost you
-> need to restore them from their own backups before proceeding.
+> **Note**: The restic rest-server (192.168.1.113:8000), the RustFS S3
+> server holding Terraform state (192.168.1.113:9000) and the NFS NAS (nas.local)
+> are external infrastructure. If those are also lost you need to restore
+> them from their own backups before proceeding (see
+> [Backup target](#backup-target-restic-rest-server)).
 
 #### Step-by-step recovery
 
@@ -117,8 +119,16 @@ cluster):
    - The `ReplicationDestination` is created with
      `spec.trigger.manual: restore-once`, which tells VolSync to restore
      the latest Restic snapshot immediately.
+   - The restore runs into a temporary PVC, which VolSync snapshots
+     (`copyMethod: Snapshot`).
    - The `PersistentVolumeClaim` references the `ReplicationDestination`
-     via `dataSourceRef`, so it binds to the freshly restored data.
+     via `dataSourceRef` (VolSync's volume populator), so it stays
+     `Pending` until that snapshot exists and is then created from it. The
+     app can therefore never start on an empty volume. An app with no
+     backup yet gets an empty volume.
+   - The PVC carries `kustomize.toolkit.fluxcd.io/ssa: IfNotPresent`: Flux
+     creates it once and never updates it afterwards (`dataSourceRef` is
+     immutable). Resizing an existing PVC is a manual `kubectl patch`.
 
    Once External Secrets has created the `*-volsync-restic` secret (the
    Restic repo credentials pulled from Infisical), Flux will reconcile
@@ -131,7 +141,7 @@ cluster):
    kubectl get replicationdestination -A -w
    ```
 
-   After a `ReplicationDestination` shows `Snapshot: <id>` in its status,
+   After a `ReplicationDestination` shows a `latestImage` in its status,
    the associated PVC will be populated and the pod will bind and start.
 
    > **Tip**: Apps with `dependsOn` in their Flux Kustomization (e.g.
@@ -140,13 +150,8 @@ cluster):
    > chain in each app's `ks.yaml`.
 
    > **Note**: The `manual: restore-once` trigger is consumed after the
-   > first restore completes. If you need to restore again later (e.g.
-   > after data corruption), you can re-trigger it with:
-   >
-   > ```bash
-   > kubectl annotate --overwrite replicationdestination -n <ns> <app>-dst \
-   >   volsync.backube/trigger="manual: restore-once"
-   > ```
+   > first restore completes. To restore again later, see
+   > [PVC Data Loss](#pvc-data-loss-app-data-corrupted-or-deleted).
 
 4. **Verify application health**
 
@@ -167,15 +172,15 @@ cluster):
    kubectl get replicationsource -A
    ```
 
-   Each `ReplicationSource` should show a next-sync time. The daily backup
-   schedule (`0 0 * * *`) will kick in automatically.
+   Each `ReplicationSource` should show a next-sync time. Each app's daily
+   backup runs at its own `VOLSYNC_SCHEDULE` (set in its `ks.yaml`).
 
 ---
 
 ### Node Rebuild (same Proxmox host, VM lost)
 
 If the VM is corrupted or the disk is lost but the Proxmox host and external
-storage (S3, NFS NAS) are intact:
+storage (rest-server, S3, NFS NAS) are intact:
 
 1. Destroy the old VM in Proxmox (or use `just terraform destroy` if the
    state is still accessible).
@@ -183,9 +188,9 @@ storage (S3, NFS NAS) are intact:
    This is now a single `just deploy` to recreate the VM, bootstrap the
    cluster, and automatically restore PVC data from Restic snapshots.
 
-Since the Restic repository on S3 still has all snapshots, PVC data will
-be restored from the existing backups. The Terraform state is stored in
-S3 bucket, so it survives the VM loss.
+Since the Restic repositories on the rest-server still have all snapshots,
+PVC data will be restored from the existing backups. The Terraform state is
+stored in an S3 bucket on the NAS, so it survives the VM loss.
 
 ---
 
@@ -193,18 +198,39 @@ S3 bucket, so it survives the VM loss.
 
 If a single application loses its data but the cluster is otherwise healthy:
 
-1. Scale the affected deployment to 0 replicas (to release the PVC).
-2. Delete the PVC:
+1. Suspend the app's Flux Kustomization, so Flux does not revert the
+   restore trigger or recreate the PVC too early:
+
+   ```bash
+   flux suspend kustomization -n <namespace> <app>
+   ```
+
+2. Scale the affected deployment/statefulset to 0 replicas (to release the
+   PVC).
+3. Trigger a fresh restore into a new snapshot and wait for it to finish
+   (`.status.lastManualSync` equals the new value):
+
+   ```bash
+   kubectl patch replicationdestination -n <namespace> <app>-dst --type merge \
+     -p "{\"spec\":{\"trigger\":{\"manual\":\"restore-$(date +%s)\"}}}"
+   kubectl get replicationdestination -n <namespace> <app>-dst -w
+   ```
+
+4. Delete the PVC:
 
    ```bash
    kubectl delete pvc -n <namespace> <app>
    ```
 
-3. Annotate the `ReplicationDestination` to trigger a restore (same
-   procedure as step 4 above).
-4. The Volsync `PVC` template in the component will recreate the PVC bound
-   to the restored data.
-5. Scale the deployment back up.
+5. Resume the Kustomization. Flux recreates the PVC, which is populated from
+   the snapshot the restore just made, and puts the trigger back to
+   `restore-once` (which runs one more, harmless, restore):
+
+   ```bash
+   flux resume kustomization -n <namespace> <app>
+   ```
+
+6. Scale the deployment back up (or `flux reconcile helmrelease`).
 
 You can also use `kubectl cp` or a debug pod to inspect the Restic
 repository directly if you only need a single file.
@@ -343,8 +369,9 @@ Two complementary backup mechanisms protect application data:
 
 ### VolSync (PVC snapshots)
 
-All application PVC data is backed up to a S3-compatible object store
-using [VolSync](https://volsync.backube/) with the Restic mover.
+All application PVC data is backed up to a
+[restic rest-server](https://github.com/restic/rest-server) on the NAS
+using [VolSync](https://volsync.readthedocs.io/) with the Restic mover.
 
 #### Architecture
 
@@ -367,9 +394,9 @@ using [VolSync](https://volsync.backube/) with the Restic mover.
                        │
                        ▼
               ┌─────────────────────┐
-              │  S3                 │
-              │  nas.local:9000     │
-              │  bucket: volsync    │
+              │  restic rest-server │
+              │  192.168.1.113:8000 │
+              │  /volsync/<app>     │
               └─────────────────────┘
 ```
 
@@ -377,9 +404,79 @@ Each app that includes the `volsync` component gets a daily Restic snapshot
 of its PVC. The backup schedule and retention are defined in
 [kubernetes/components/volsync/replicationsource.yaml](./kubernetes/components/volsync/replicationsource.yaml):
 
-- Schedule: `0 0 * * *` (daily at midnight)
+- Schedule: `VOLSYNC_SCHEDULE` per app (daily, spread over 00:00–04:00)
 - Retention: 7 daily, 4 weekly, 3 monthly
 - Prune interval: 7 days
+
+#### Backup target (restic rest-server)
+
+The repositories live on a [restic rest-server](https://github.com/restic/rest-server)
+container on the Synology NAS (DS220j, `ssh nas`, 192.168.1.113). It
+replaced the RustFS S3 server on port 9000, which silently dropped and
+corrupted objects (December 2026); RustFS still runs because it holds the
+Terraform state. rest-server stores each repository as plain files under
+`/volume1/docker/rest-server/data/volsync/<app>`. The volume is ext4, so
+there are no NAS snapshots: back that directory up separately (e.g. Hyper
+Backup to a USB disk or the cloud).
+
+`/volume1/docker/rest-server/compose.yaml` on the NAS:
+
+```yaml
+services:
+  rest-server:
+    image: restic/rest-server:0.15.0
+    container_name: rest-server
+    # Run as the NAS user rasmus (1026:100) so the repositories and .htpasswd
+    # can be managed without root.
+    user: "1026:100"
+    read_only: true
+    security_opt:
+      - "no-new-privileges:true"
+    ports:
+      - "8000:8000"
+    environment:
+      # --private-repos: user "volsync" may only use /volsync/...
+      OPTIONS: "--private-repos --prometheus --prometheus-no-auth"
+    volumes:
+      - ./data:/data
+    mem_limit: 256m
+    restart: unless-stopped
+```
+
+Start or update it (Docker on the NAS needs root):
+
+```bash
+ssh -t nas 'cd /volume1/docker/rest-server && sudo /usr/local/bin/docker compose up -d'
+```
+
+The `volsync` user is in `data/.htpasswd` (bcrypt) and its password in
+`/volume1/docker/rest-server/volsync.password` (mode 600). To rotate it,
+write a new `.htpasswd` with `htpasswd -niB volsync` and update Infisical.
+
+| Infisical key | Value |
+|---|---|
+| `/volsync/RESTIC_REST_REPOSITORY` | `rest:http://192.168.1.113:8000/volsync` |
+| `/volsync/RESTIC_REST_USERNAME` | `volsync` |
+| `/volsync/RESTIC_REST_PASSWORD` | contents of `volsync.password` on the NAS |
+| `/volsync/RESTIC_PASSWORD` | restic encryption password (unchanged) |
+
+Append-only mode (`--append-only`) is not used: VolSync's retention and
+prune need to delete snapshots.
+
+#### Pausing backups
+
+Set `VOLSYNC_PAUSED: "true"` in an app's `ks.yaml` `postBuild.substitute`
+to stop its ReplicationSource. Do this whenever the backup target is broken:
+a failing mover Job retries 8 times and is then recreated straight away,
+regardless of the schedule, so a broken target otherwise gets hit every
+15–20 minutes by every app.
+
+#### Alerts
+
+The VolSync chart's ServiceMonitor is scraped by Prometheus, and
+[`volsync/alerts/prometheusrule.yaml`](./kubernetes/apps/volsync-system/volsync/alerts/prometheusrule.yaml)
+alerts when a source is out of sync, a mover has failed pods, a mover has
+been running for more than 3 hours, or the controller is down.
 
 ### dbackup (logical database dumps)
 
@@ -387,12 +484,12 @@ of its PVC. The backup schedule and retention are defined in
 scheduled logical backups of all PostgreSQL databases running inside the
 cluster. It connects to each database over the network, performs `pg_dump`,
 and stores the resulting dumps on its own PVC (`/data`), which in turn is
-backed up daily by VolSync to the same S3 instance
-(nas.local:9000) used by all other VolSync Restic repositories. This
+backed up daily by VolSync to the same rest-server used by all other
+VolSync Restic repositories. This
 gives two layers of protection for database contents:
 
 1. **dbackup's own export schedule** — logical `pg_dump` files on its PVC
-2. **VolSync** — Restic snapshots of the entire dbackup PVC on S3
+2. **VolSync** — Restic snapshots of the entire dbackup PVC on the NAS
 
 The set of databases and their connection details are configured through
 [dbackup's web UI](https://dbackup.egenintres.se), not in Git. This
@@ -429,8 +526,9 @@ to trigger a restore from a specific dump file.
 - **Media and downloads** (NFS volumes from the NAS at nas.local).
   These are `PersistentVolume` resources backed by NFS shares on the
   Synology NAS. They have their own backup strategy outside of this repo.
-- **The S3 server itself** — it stores Terraform state and all Restic
-  snapshots. Ensure the S3 volume is backed up independently.
+- **The backup target itself** — the rest-server data (all Restic
+  repositories) and the S3 server (Terraform state). Ensure the NAS volumes
+  holding them are backed up independently.
 - **Flux / Kubernetes state** — etcd snapshots could be added, but the
   current strategy is to treat the cluster as ephemeral and rely on the
   Git repository as the source of truth for all Kubernetes resources.
@@ -511,14 +609,14 @@ You can also list and verify Restic snapshots directly from a one-shot pod:
 
 ```bash
 kubectl run -n default restic-check --image=restic/restic --rm -it --restart=Never \
-  --env=RESTIC_REPOSITORY="s3:http://nas.local:9000/volsync/<app>" \
+  --env=RESTIC_REPOSITORY="rest:http://192.168.1.113:8000/volsync/<app>" \
   --env=RESTIC_PASSWORD="<password>" \
-  --env=AWS_ACCESS_KEY_ID="<key>" \
-  --env=AWS_SECRET_ACCESS_KEY="<secret>" \
+  --env=RESTIC_REST_USERNAME="volsync" \
+  --env=RESTIC_REST_PASSWORD="<rest-server password>" \
   -- snapshots
 ```
 
-Replace `<app>`, `<password>`, `<key>`, `<secret>` with the actual values
+Replace `<app>` and the passwords with the actual values
 from Infisical.
 
 ---
@@ -530,7 +628,8 @@ from Infisical.
 | Proxmox API token | `terraform/terraform.tfvars` (gitignored) | Terraform |
 | Infisical credentials | `.envrc.local` → bootstrap Secret `infisical-credentials` → ExternalSecrets | All apps |
 | Flux GitHub app key | `.envrc.local` → bootstrap Secret `flux-system` | Flux authentication |
-| S3 access keys | `.envrc.local` (Terraform), Infisical `/volsync/` (VolSync) | Terraform backend, Restic repos |
+| S3 access keys | `.envrc.local` | Terraform backend |
+| rest-server URL and credentials | Infisical `/volsync/RESTIC_REST_*` | VolSync Restic repos |
 | Restic repo password | Infisical `/volsync/RESTIC_PASSWORD` | VolSync |
 | Application secrets (DB passwords, API keys, etc.) | Infisical project `homelab` → ExternalSecrets | Individual apps |
 
@@ -551,6 +650,6 @@ from Infisical.
 | Bootstrap cluster only (after VM is up) | `just bootstrap` |
 | Bootstrap individual phases | `just bootstrap namespaces` / `secrets` / `crds` / `apps` |
 | Check cluster status | `just kube status` |
-| Re-trigger VolSync restore | `kubectl annotate --overwrite replicationdestination ... volsync.backube/trigger="manual: restore-once"` |
+| Re-trigger VolSync restore | See [PVC Data Loss](#pvc-data-loss-app-data-corrupted-or-deleted) |
 | List Restic snapshots | One-shot pod with `restic snapshots` |
 | Run pre-commit validation | `just test` |
