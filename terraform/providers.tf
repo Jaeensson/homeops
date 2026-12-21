@@ -1,5 +1,5 @@
 terraform {
-  required_version = ">= 1.0"
+  required_version = ">= 1.10" # use_lockfile in the S3 backend
 
   required_providers {
     proxmox = {
@@ -16,18 +16,23 @@ terraform {
     }
   }
 
+  # Cloudflare R2 (EU jurisdiction). Credentials come from AWS_ACCESS_KEY_ID and
+  # AWS_SECRET_ACCESS_KEY, loaded from Infisical by .envrc. The state lives off
+  # the cluster on purpose: this configuration creates the cluster's VM.
   backend "s3" {
-    bucket                      = "terraform"
+    bucket                      = "homeops-terraform"
     key                         = "terraform-provision.tfstate"
-    region                      = "main"
+    region                      = "auto"
+    use_lockfile                = true
     skip_requesting_account_id  = true
     skip_credentials_validation = true
     skip_metadata_api_check     = true
     skip_region_validation      = true
+    skip_s3_checksum            = true
     use_path_style              = true
 
     endpoints = {
-      s3 = "http://192.168.1.113:9000"
+      s3 = "https://addb64a4629f9314ed07b5fa65f730d7.eu.r2.cloudflarestorage.com"
     }
   }
 }
