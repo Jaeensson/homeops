@@ -5,7 +5,6 @@ resources:
   - namespace.yaml
   - landskap/ks.yaml
   - minafordon/ks.yaml
-  - olsson/ks.yaml
   - alfred/ks.yaml
   - aperta/ks.yaml
   - aperta-hemsida/ks.yaml
