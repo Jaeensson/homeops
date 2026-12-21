@@ -49,10 +49,6 @@ spec:
   postBuild:
     substitute:
       APP: home-assistant
-      # Paused: every Garage-backed restic repo is damaged or unverifiable
-      # (missing packs, unreadable index objects) on 192.168.1.113:9000.
-      # Remove this line once the backup target is repaired or replaced.
-      VOLSYNC_PAUSED: "true"
       VOLSYNC_SCHEDULE: "04 1 * * *"
       VOLSYNC_CAPACITY: 10Gi
       VOLSYNC_RUNASUSER: "0"
@@ -76,10 +72,6 @@ spec:
   postBuild:
     substitute:
       APP: mosquitto
-      # Paused: every Garage-backed restic repo is damaged or unverifiable
-      # (missing packs, unreadable index objects) on 192.168.1.113:9000.
-      # Remove this line once the backup target is repaired or replaced.
-      VOLSYNC_PAUSED: "true"
       VOLSYNC_SCHEDULE: "42 3 * * *"
       VOLSYNC_CAPACITY: 1Gi
       VOLSYNC_RUNASUSER: "1000"
@@ -105,10 +97,6 @@ spec:
   postBuild:
     substitute:
       APP: zigbee2mqtt
-      # Paused: every Garage-backed restic repo is damaged or unverifiable
-      # (missing packs, unreadable index objects) on 192.168.1.113:9000.
-      # Remove this line once the backup target is repaired or replaced.
-      VOLSYNC_PAUSED: "true"
       VOLSYNC_SCHEDULE: "05 0 * * *"
       VOLSYNC_CAPACITY: 1Gi
       VOLSYNC_RUNASUSER: "1000"
@@ -132,10 +120,6 @@ spec:
   postBuild:
     substitute:
       APP: zwavejs
-      # Paused: restic repo cannot be opened ("ciphertext verification failed",
-      # stale lock) while the Garage backend at 192.168.1.113:9000 is broken.
-      # Remove this line once the repo has been re-initialised.
-      VOLSYNC_PAUSED: "true"
       VOLSYNC_SCHEDULE: "23 3 * * *"
       VOLSYNC_CAPACITY: 1Gi
       VOLSYNC_RUNASUSER: "0"
