@@ -22,11 +22,6 @@ spec:
       APP: immich-database
       # Back up a point-in-time snapshot, not the live database files.
       VOLSYNC_COPYMETHOD: Snapshot
-      # Paused until the Longhorn VolumeSnapshotClass uses type: snap (snapshots
-      # of type backup never become ready here), and until the volume root is
-      # 2770: at 700, OnRootMismatch makes kubelet chmod the whole volume, which
-      # leaves PGDATA (19/) at 2770 and Postgres refuses to start.
-      VOLSYNC_PAUSED: "true"
       VOLSYNC_SCHEDULE: "34 3 * * *"
       VOLSYNC_CAPACITY: 10Gi
       VOLSYNC_RUNASUSER: "999"
