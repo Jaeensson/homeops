@@ -24,6 +24,13 @@ spec:
       # mover cannot write /cache (CACHEDIR.TAG) when runAsUser is non-root, and
       # every sync fails with "unable to open cache: permission denied".
       fsGroup: ${VOLSYNC_RUNASUSER:=0}
+      # With copyMethod Direct the mover mounts the app's live PVC, and the default
+      # (Always) policy makes kubelet chgrp/chmod g+rw,setgid the whole volume at
+      # every sync. That broke Postgres ("data directory has invalid permissions").
+      # OnRootMismatch only walks a volume whose root is not yet group-owned by
+      # fsGroup with g+rwx and setgid, so the cache is fixed once and live data is
+      # left alone afterwards.
+      fsGroupChangePolicy: OnRootMismatch
     pruneIntervalDays: 7
     volumeSnapshotClassName: ${VOLSYNC_VOLUMESNAPSHOTCLASS:=longhorn}
     retain:
