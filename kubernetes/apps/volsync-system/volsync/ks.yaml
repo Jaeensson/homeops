@@ -13,3 +13,23 @@ spec:
     namespace: flux-system
   path: ./kubernetes/apps/volsync-system/volsync/app
   prune: true
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: volsync-alerts
+  namespace: volsync-system
+spec:
+  # Separate from the VolSync app so a fresh cluster can install VolSync (and
+  # restore volumes) before the Prometheus CRDs exist.
+  dependsOn:
+    - name: kube-prometheus-stack
+      namespace: monitoring
+  interval: 10m
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+  path: ./kubernetes/apps/volsync-system/volsync/alerts
+  prune: true

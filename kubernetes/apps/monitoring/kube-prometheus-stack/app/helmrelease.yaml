@@ -31,6 +31,12 @@ spec:
 
     prometheus:
       prometheusSpec:
+        # Pick up ServiceMonitors, PodMonitors and PrometheusRules from every
+        # namespace, not only those labelled release=kube-prometheus-stack
+        # (e.g. the ServiceMonitor shipped by the VolSync chart).
+        serviceMonitorSelectorNilUsesHelmValues: false
+        podMonitorSelectorNilUsesHelmValues: false
+        ruleSelectorNilUsesHelmValues: false
         storageSpec:
           volumeClaimTemplate:
             metadata:
