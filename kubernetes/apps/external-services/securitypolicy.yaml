@@ -27,6 +27,9 @@ spec:
       name: aperta-local
     - group: gateway.networking.k8s.io
       kind: HTTPRoute
+      name: aperta-hemsida-local
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
       name: igloo-public
   extAuth:
     grpc:
