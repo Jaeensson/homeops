@@ -18,6 +18,9 @@ spec:
               repository: mariadb
               tag: "12"
             env:
+              # Upgrade the system tables when a new 12.x image starts on older data.
+              - name: MARIADB_AUTO_UPGRADE
+                value: "1"
               - name: MARIADB_ROOT_PASSWORD
                 valueFrom:
                   secretKeyRef:
