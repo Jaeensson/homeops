@@ -20,9 +20,6 @@ spec:
       APP: vaultwarden-database
       # Back up a point-in-time snapshot, not the live database files.
       VOLSYNC_COPYMETHOD: Snapshot
-      # Paused until the Longhorn VolumeSnapshotClass uses type: snap (snapshots
-      # of type backup never become ready here).
-      VOLSYNC_PAUSED: "true"
       VOLSYNC_SCHEDULE: "02 3 * * *"
       VOLSYNC_CAPACITY: 10Gi
       VOLSYNC_RUNASUSER: "999"
