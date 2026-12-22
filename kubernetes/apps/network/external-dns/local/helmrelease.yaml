@@ -25,7 +25,6 @@ spec:
       - egenintres.se
     extraArgs:
       pihole-server: http://pihole-app.network.svc.cluster.local
-      pihole-api-version: "6"
       gateway-name: envoy-gateway-local
     env:
       - name: EXTERNAL_DNS_PIHOLE_PASSWORD
