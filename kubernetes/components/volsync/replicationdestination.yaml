@@ -22,3 +22,8 @@ spec:
     volumeSnapshotClassName: ${VOLSYNC_VOLUMESNAPSHOTCLASS:=longhorn}
     moverSecurityContext:
       runAsUser: ${VOLSYNC_RUNASUSER:=0}
+      # As in replicationsource.yaml: without a matching fsGroup a non-root mover
+      # cannot write its restic cache, and the restore fails with "unable to open
+      # cache: permission denied".
+      fsGroup: ${VOLSYNC_RUNASUSER:=0}
+      fsGroupChangePolicy: OnRootMismatch
