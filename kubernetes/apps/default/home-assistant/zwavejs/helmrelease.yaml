@@ -23,6 +23,11 @@ spec:
             env:
               - name: TZ
                 value: Europe/Stockholm
+              # Overrides the port saved in the UI settings, and is re-read on
+              # every reconnect, so the driver follows the by-id symlink to
+              # whatever ttyACM node the stick currently has.
+              - name: ZWAVE_PORT
+                value: /host/dev/serial/by-id/usb-0658_0200-if00
             securityContext:
               privileged: true
     service:
@@ -38,9 +43,15 @@ spec:
         existingClaim: *app
         globalMounts:
           - path: /usr/src/app/store
-      serial:
+      # Mount the host's live /dev rather than a single device node. A bind
+      # mount of one node goes stale when the stick re-enumerates and needs a
+      # pod restart; under /host/dev new nodes and by-id symlinks show up as
+      # they change. Kept off /dev itself so the container's own /dev/pts,
+      # /dev/shm etc. are untouched.
+      host-dev:
         type: hostPath
-        hostPath: /dev/serial/by-id/usb-0658_0200-if00
-        hostPathType: CharDevice
+        hostPath: /dev
+        hostPathType: Directory
         globalMounts:
-          - path: /dev/ttyACM0
+          - path: /host/dev
+            readOnly: true
