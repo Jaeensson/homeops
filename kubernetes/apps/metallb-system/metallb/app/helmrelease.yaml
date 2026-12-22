@@ -9,3 +9,23 @@ spec:
   chartRef:
     kind: OCIRepository
     name: metallb
+  postRenderers:
+    - kustomize:
+        patches:
+          # statuscleaner uses a fixed host port, so on a single node the old pod
+          # must stop before the new one can be scheduled.
+          # Drop once https://github.com/metallb/frr-k8s/pull/530 is released.
+          - target:
+              kind: Deployment
+              name: metallb-frr-k8s-statuscleaner
+            patch: |-
+              apiVersion: apps/v1
+              kind: Deployment
+              metadata:
+                name: metallb-frr-k8s-statuscleaner
+              spec:
+                strategy:
+                  type: RollingUpdate
+                  rollingUpdate:
+                    maxSurge: 0
+                    maxUnavailable: 1
