@@ -32,7 +32,7 @@ spec:
                             if [ -f /tmp_config/local_api_credentials.yaml ]; then
                             echo "already registered; reusing credentials"; exit 0;
                             fi;
-                            until nc "$LAPI_HOST" "$LAPI_PORT" -z; do
+                            until nc -z -w 3 "$LAPI_HOST" "$LAPI_PORT"; do
                             echo waiting for lapi to start; sleep 5; done;
                             ln -s /staging/etc/crowdsec /etc/crowdsec &&
                             cscli lapi register --machine "$USERNAME" -u "$LAPI_URL"
