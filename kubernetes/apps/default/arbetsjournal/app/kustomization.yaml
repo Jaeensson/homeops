@@ -5,6 +5,5 @@ namespace: default
 resources:
   - ocirepository.yaml
   - helmrelease.yaml
-  - secretstore.yaml
   - externalsecret.yaml
   - httproute.yaml
