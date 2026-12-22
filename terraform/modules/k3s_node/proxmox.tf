@@ -86,7 +86,10 @@ resource "proxmox_virtual_environment_vm" "vm" {
   lifecycle {
     ignore_changes = [
       tags,
-      initialization
+      initialization,
+      # Only used when the VM is created. Without this, a missing or re-downloaded
+      # Ubuntu image shows up as a change to the running VM's disk.
+      disk[0].import_from,
     ]
   }
 
