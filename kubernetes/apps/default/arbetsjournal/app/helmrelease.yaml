@@ -21,10 +21,9 @@ spec:
         fsGroupChangePolicy: OnRootMismatch
     controllers:
       arbetsjournal:
-        # Set to 1 once the existing journal has been copied into the volume.
-        # Started on an empty volume, the app lets the first visitor create the
-        # admin account.
-        replicas: 0
+        # Never start this on an empty volume: the app then lets the first visitor
+        # create the admin account.
+        replicas: 1
         # SQLite: never two pods on the same database.
         strategy: Recreate
         containers:
