@@ -49,8 +49,14 @@ cluster):
   - `INFISICAL_PROJECT_ID`, `INFISICAL_API_URL`
   - `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` — the Cloudflare R2 token
     for Terraform's S3 backend, loaded from Infisical `/_project` by `.envrc`
-- A Proxmox API token with sufficient privileges to create VMs (the same one
-  stored in `terraform/terraform.tfvars`)
+- The Proxmox inputs in Infisical `/_project`, loaded by `.envrc` (Terraform
+  reads `TF_VAR_*` environment variables as its input variables):
+  - `TF_VAR_proxmox_endpoint` — the API URL, e.g. `https://<host>:8006/`
+  - `TF_VAR_proxmox_token` — an API token (`user@realm!tokenid=uuid`) with
+    sufficient privileges to create VMs
+  - `TF_VAR_proxmox_node` — the Proxmox node name
+- An SSH key in your agent that Proxmox's `root` accepts (the provider uses SSH
+  for some operations)
 - SSH key that matches the public key in the Terraform cloud-init user-data
   (the agent-forwarded key or the one pointed at by `~/.ssh/id_ed25519`)
 
@@ -70,7 +76,8 @@ cluster):
    ```
 
    Verify that `KUBECONFIG`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`,
-   and the Infisical variables are all set.
+   the three `TF_VAR_proxmox_*` variables and the Infisical variables are all
+   set.
 
 2. **Provision + bootstrap — `just deploy`**
 
@@ -654,7 +661,7 @@ from Infisical.
 
 | Secret | Where it's stored | Used by |
 |---|---|---|
-| Proxmox API token | `terraform/terraform.tfvars` (gitignored) | Terraform |
+| Proxmox endpoint, API token and node (`TF_VAR_proxmox_*`) | Infisical `/_project`, loaded by `.envrc` | Terraform |
 | Infisical credentials | `.envrc.local` → bootstrap Secret `infisical-credentials` → ExternalSecrets | All apps |
 | Flux GitHub app key | `.envrc.local` → bootstrap Secret `flux-system` | Flux authentication |
 | R2 access keys (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`) | Infisical `/_project`, loaded by `.envrc` | Terraform backend (Cloudflare R2) |
