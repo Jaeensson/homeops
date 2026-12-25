@@ -32,6 +32,10 @@ spec:
               - secretRef:
                   name: gluetun
             env:
+              # All VPN apps share one WireGuard key, so each needs its own servers:
+              # two tunnels on the same server knock each other offline.
+              - name: SERVER_HOSTNAMES
+                value: ch-zrh-wg-401,ch-zrh-wg-402,ch-zrh-wg-403,ch-zrh-wg-404
               - name: FIREWALL_OUTBOUND_SUBNETS
                 value: 10.42.0.0/24,10.43.0.0/16,192.168.2.100/32
               - name: BLOCK_MALICIOUS
