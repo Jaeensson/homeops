@@ -557,7 +557,6 @@ to trigger a restore from a specific dump file.
 | sonarr | *varies* | 1000 |
 | dbackup | 5Gi | 1001 |
 | home-assistant-database | *varies* | 999 |
-| mealie | *varies* | 1000 |
 | authentik | *varies* | 1000 |
 
 ### What is **not** backed up by VolSync

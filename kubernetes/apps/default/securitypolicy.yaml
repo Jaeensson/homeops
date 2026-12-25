@@ -39,9 +39,6 @@ spec:
       name: jellyfin
     - group: gateway.networking.k8s.io
       kind: HTTPRoute
-      name: mealie
-    - group: gateway.networking.k8s.io
-      kind: HTTPRoute
       name: profilarr
     - group: gateway.networking.k8s.io
       kind: HTTPRoute
