@@ -127,7 +127,8 @@ cluster):
      `spec.trigger.manual: restore-once`, which tells VolSync to restore
      the latest Restic snapshot immediately.
    - The restore runs into a temporary PVC, which VolSync snapshots
-     (`copyMethod: Snapshot`).
+     (`copyMethod: Snapshot`). The temporary PVC is kept
+     (`cleanupTempPVC: false`) because the Longhorn snapshot lives inside it.
    - The `PersistentVolumeClaim` references the `ReplicationDestination`
      via `dataSourceRef` (VolSync's volume populator), so it stays
      `Pending` until that snapshot exists and is then created from it. The

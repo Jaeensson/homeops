@@ -13,7 +13,11 @@ spec:
     # (copyMethod Snapshot), and the ${APP} PVC is populated from that snapshot
     # through its dataSourceRef.
     cleanupCachePVC: true
-    cleanupTempPVC: true
+    # Keep the temporary PVC: the VolumeSnapshotClass uses in-cluster Longhorn
+    # snapshots (type: snap), which live inside the source volume. Deleting it
+    # takes the snapshot with it, and the ${APP} PVC then hangs forever on "volume
+    # request cloning data but has not finished copying data".
+    cleanupTempPVC: false
     copyMethod: Snapshot
     accessModes:
       - ReadWriteOnce
