@@ -12,7 +12,13 @@ spec:
       name: arbetsjournal
     - group: gateway.networking.k8s.io
       kind: HTTPRoute
+      name: audiobookshelf
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
       name: authentik
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: chaptarr
     - group: gateway.networking.k8s.io
       kind: HTTPRoute
       name: dbackup

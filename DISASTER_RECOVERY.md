@@ -551,6 +551,8 @@ to trigger a restore from a specific dump file.
 | sabnzbd | *varies* | 1000 |
 | immich-database | 10Gi | 999 |
 | radarr | *varies* | 1000 |
+| chaptarr | 5Gi | 1000 |
+| audiobookshelf | 10Gi | 1000 |
 | sonarr | *varies* | 1000 |
 | dbackup | 5Gi | 1001 |
 | home-assistant-database | *varies* | 999 |

@@ -1,0 +1,26 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: audiobookshelf
+  namespace: default
+spec:
+  dependsOn:
+    - name: media
+  interval: 10m
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+  path: ./kubernetes/apps/default/audiobookshelf/app
+  prune: true
+  components:
+    - ../../../../components/volsync
+  postBuild:
+    substitute:
+      APP: audiobookshelf
+      VOLSYNC_SCHEDULE: "38 2 * * *"
+      VOLSYNC_CAPACITY: 10Gi
+      VOLSYNC_RUNASUSER: "1000"
+

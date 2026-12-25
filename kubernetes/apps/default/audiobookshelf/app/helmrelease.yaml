@@ -1,0 +1,53 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: &app audiobookshelf
+spec:
+  interval: 1h
+  chartRef:
+    kind: OCIRepository
+    name: *app
+  values:
+    controllers:
+      audiobookshelf:
+        pod:
+          securityContext:
+            runAsUser: 1000
+            runAsGroup: 1000
+            fsGroup: 1000
+            fsGroupChangePolicy: OnRootMismatch
+        containers:
+          app:
+            image:
+              repository: ghcr.io/advplyr/audiobookshelf
+              tag: 3.0.1
+            env:
+              - name: TZ
+                value: Europe/Stockholm
+              - name: PORT
+                value: "13378"
+    service:
+      app:
+        controller: *app
+        ports:
+          http:
+            port: 13378
+    persistence:
+      # SQLite database (/config) plus covers, logs and backups (/metadata) share
+      # one Longhorn volume, so VolSync backs both up together.
+      config:
+        existingClaim: *app
+        globalMounts:
+          - path: /config
+            subPath: config
+          - path: /metadata
+            subPath: metadata
+      # Publicly exposed, so only mount the audiobooks and not the whole media
+      # share. The path matches Chaptarr's, which its library scans rely on.
+      media:
+        existingClaim: media
+        globalMounts:
+          - path: /media/Audiobooks
+            subPath: Audiobooks
