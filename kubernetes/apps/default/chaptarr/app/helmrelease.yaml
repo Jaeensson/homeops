@@ -17,6 +17,12 @@ spec:
             options:
               - name: ndots
                 value: "1"
+          # Reach Authentik through the local gateway instead of the VPN, so OIDC
+          # logins keep working while gluetun is (re)connecting.
+          hostAliases:
+            - ip: 192.168.2.100
+              hostnames:
+                - auth.egenintres.se
         containers:
           gluetun:
             image:
@@ -27,7 +33,7 @@ spec:
                   name: gluetun
             env:
               - name: FIREWALL_OUTBOUND_SUBNETS
-                value: 10.42.0.0/24,10.43.0.0/16
+                value: 10.42.0.0/24,10.43.0.0/16,192.168.2.100/32
               - name: BLOCK_MALICIOUS
                 value: "off"
             securityContext:
