@@ -78,6 +78,31 @@ spec:
         - name: ENROLL_TAGS
           value: "k8s linux prod"
     config:
+      parsers:
+        s02-enrich:
+          # The hub's Envoy parser uses the connecting peer as source_ip. Behind
+          # Cloudflare that is the edge, whose alerts cdn-whitelist then drops, so
+          # proxied scanners were never banned. Use the address Cloudflare saw: the
+          # X-Forwarded-For entry right before the edge that Envoy appended.
+          # Must sort before geoip-enrich.
+          cloudflare-real-ip.yaml: |
+            name: homeops/cloudflare-real-ip
+            description: "Use the visitor's IP for Envoy requests proxied by Cloudflare"
+            filter: >-
+              evt.Parsed.program == 'envoy' && evt.Meta.service == 'http' &&
+              len(Split(evt.Unmarshaled.envoy["x-forwarded-for"] ?? '', ',')) > 1 &&
+              (any(File('cloudflare_ips.txt'), { IpInRange(evt.Meta.source_ip, #) }) ||
+              any(File('cloudflare_ip6s.txt'), { IpInRange(evt.Meta.source_ip, #) }))
+            statics:
+              - meta: source_ip
+                expression: TrimSpace(Split(evt.Unmarshaled.envoy["x-forwarded-for"], ',')[-2])
+            data:
+              - source_url: https://hub-data.crowdsec.net/whitelists/cdn_providers/cloudflare_ips.txt
+                dest_file: cloudflare_ips.txt
+                type: string
+              - source_url: https://hub-data.crowdsec.net/whitelists/cdn_providers/cloudflare_ip6s.txt
+                dest_file: cloudflare_ip6s.txt
+                type: string
       profiles.yaml: |-
         name: escalating_ip_remediation
         filters:
