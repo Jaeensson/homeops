@@ -34,8 +34,10 @@ spec:
             env:
               # All VPN apps share one WireGuard key, so each needs its own servers:
               # two tunnels on the same server knock each other offline.
+              # Only 201, 202 and 401-404 work in Zurich: the other entries in the server
+              # list built into gluetun v3.41.3 are outdated.
               - name: SERVER_HOSTNAMES
-                value: ch-zrh-wg-401,ch-zrh-wg-402,ch-zrh-wg-403,ch-zrh-wg-404
+                value: ch-zrh-wg-401,ch-zrh-wg-402
               - name: FIREWALL_OUTBOUND_SUBNETS
                 value: 10.42.0.0/24,10.43.0.0/16,192.168.2.100/32
               - name: BLOCK_MALICIOUS
