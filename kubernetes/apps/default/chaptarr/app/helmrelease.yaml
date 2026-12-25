@@ -18,6 +18,22 @@ spec:
               - name: ndots
                 value: "1"
         containers:
+          gluetun:
+            image:
+              repository: ghcr.io/qdm12/gluetun
+              tag: v3.41.3
+            envFrom:
+              - secretRef:
+                  name: gluetun
+            env:
+              - name: FIREWALL_OUTBOUND_SUBNETS
+                value: 10.42.0.0/24,10.43.0.0/16
+              - name: BLOCK_MALICIOUS
+                value: "off"
+            securityContext:
+              capabilities:
+                add:
+                  - NET_ADMIN
           app:
             image:
               repository: chaptarr/chaptarr
