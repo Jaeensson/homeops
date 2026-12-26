@@ -16,7 +16,7 @@ spec:
           app:
             image:
               repository: mariadb
-              tag: "12"
+              tag: "13"
             env:
               # Upgrade the system tables when a new 12.x image starts on older data.
               - name: MARIADB_AUTO_UPGRADE
