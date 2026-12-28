@@ -18,9 +18,6 @@ spec:
       name: landskap-public
     - group: gateway.networking.k8s.io
       kind: HTTPRoute
-      name: alfred-public
-    - group: gateway.networking.k8s.io
-      kind: HTTPRoute
       name: aperta-local
     - group: gateway.networking.k8s.io
       kind: HTTPRoute
