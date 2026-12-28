@@ -21,7 +21,7 @@ spec:
           app:
             image:
               repository: linuxserver/radarr
-              tag: 7.1.2.11103-ls332
+              tag: 7.1.2.11103-ls333
             env:
               - name: TZ
                 value: Europe/Stockholm
