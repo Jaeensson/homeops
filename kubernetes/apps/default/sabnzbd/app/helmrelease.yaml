@@ -43,7 +43,7 @@ spec:
           app:
             image:
               repository: linuxserver/sabnzbd
-              tag: 5.2.0-ls289
+              tag: 5.2.1-ls290
             env:
               - name: TZ
                 value: Europe/Stockholm
