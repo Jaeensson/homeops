@@ -41,7 +41,7 @@ spec:
           app:
             image:
               repository: linuxserver/prowlarr
-              tag: 3.2.1.5871-ls174
+              tag: 3.2.1.5871-ls175
             env:
               - name: TZ
                 value: Europe/Stockholm
